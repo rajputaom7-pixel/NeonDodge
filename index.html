@@ -1,257 +1,174 @@
+<!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Neon Dodge</title>
-
-    <style>
-        body {
-            margin: 0;
-            padding: 0;
-            overflow: hidden;
-            background-color: #050505;
-            font-family: sans-serif;
-            color: #ffffff;
-            touch-action: none;
-        }
-        canvas {
-            display: block;
-            width: 100vw;
-            height: 100vh;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neon Dodge</title>
+<style>
+body {
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #050505;
+    font-family: sans-serif;
+    color: #ffffff;
+    touch-action: none;
+}
+canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+}
+</style>
 </head>
 <body>
-    <canvas id="gameCanvas"></canvas>
-    <script>
-        const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
+<canvas id="gameCanvas"></canvas>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
 
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
 
-        window.addEventListener('resize', () => {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
+let player = {
+    x: canvas.width / 2 - 20,
+    y: canvas.height - 50,
+    width: 40,
+    height: 40,
+    speed: 7,
+    color: '#00ffff'
+};
+
+let obstacles = [];
+let particles = [];
+let score = 0;
+let gameOver = false;
+
+window.addEventListener('keydown', (e) => {
+    
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') player.x = Math.max(0, player.x - player.speed);
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') player.x = Math.min(canvas.width - player.width, player.x + player.speed);
+});
+
+canvas.addEventListener('touchmove', (e) => {
+    let touch = e.touches[0];
+    player.x = Math.max(0, Math.min(canvas.width - player.width, touch.clientX - player.width / 2));
+});
+
+function spawnObstacle() {
+    if (gameOver) return;
+    let size = 30 + Math.random() * 40;
+    obstacles.push({
+        x: Math.random() * (canvas.width - size),
+        y: -size,
+        width: size,
+        height: size,
+        speed: 2 + Math.random() * 5
+    });
+}
+
+function createParticle(x, y, color) {
+    for (let i = 0; i < 10;
+        i++) {
+        particles.push({
+            x,
+            y,
+            speedX: (Math.random() - 0.5) * 6,
+            speedY: (Math.random() - 0.5) * 6,
+            radius: Math.random() * 3 + 1,
+            color,
+            alpha: 1
         });
+    }
+}
 
-        // Game Configuration
-        const PLAYER_SIZE = 40;
-        const PLAYER_SPEED = 7;
-        const OBSTACLE_SPEED = 5;
-        const SPAWN_RATE = 40;
-
-        let player = {
-            x: canvas.width / 2 - PLAYER_SIZE / 2,
-            y: canvas.height - PLAYER_SIZE - 20,
-            width: PLAYER_SIZE,
-            height: PLAYER_SIZE,
-            color: '#00ffff',
-            speed: PLAYER_SPEED,
-            dx: 0
-        };
-
-        let obstacles = [];
-        let particles = [];
-        let score = 0;
-        let highscore = localStorage.getItem('neonDodgeHighscore') || 0;
-        let gameOver = false;
-        let frameCount = 0;
-
-        // Input Handling
-        const keys = {};
-
-        window.addEventListener('keydown', (e) => {
-            keys[e.code] = true;
-            if (e.code === 'KeyR' && gameOver) resetGame();
-        });
-
-        window.addEventListener('keyup', (e) => {
-            keys[e.code] = false;
-        });
-
-        canvas.addEventListener('touchmove', (e) => {
-            const touch = e.touches[0];
-            player.x = touch.clientX - player.width / 2;
-        });
-
-        canvas.addEventListener('mousemove', (e) => {
-            player.x = e.clientX - player.width / 2;
-        });
-
-        class Obstacle {
-            constructor() {
-                this.width = Math.random() * (canvas.width * 0.15) + 30;
-                this.height = 20;
-                this.x = Math.random() * (canvas.width - this.width);
-                this.y = -this.height;
-                this.speed = OBSTACLE_SPEED + Math.random() * 3;
-                this.color = '#ff0055';
-            }
-
-            update() {
-                this.y += this.speed;
-            }
-
-            draw() {
-                ctx.fillStyle = this.color;
-                ctx.shadowBlur = 10;
-                ctx.shadowColor = this.color;
-                ctx.fillRect(this.x, this.y, this.width, this.height);
-                ctx.shadowBlur = 0;
-            }
+function update() {
+    if (gameOver) return;
+    if (Math.random() < 0.04) spawnObstacle();
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+        let obs = obstacles[i];
+        obs.y += obs.speed;
+        if (
+            player.x < obs.x + obs.width &&
+            player.x + player.width > obs.x &&
+            player.y < obs.y + obs.height &&
+            player.y + player.height > obs.y
+        ) {
+            gameOver = true;
+            createParticle(player.x + player.width / 2, player.y + player.height / 2, player.color);
         }
-
-        class Particle {
-            constructor(x, y, color) {
-                this.x = x;
-                this.y = y;
-                this.color = color;
-                this.size = Math.random() * 4 + 1;
-                this.speedX = (Math.random() - 0.5) * 8;
-                this.speedY = (Math.random() - 0.5) * 8;
-                this.alpha = 1;
-            }
-
-            update() {
-                this.x += this.speedX;
-                this.y += this.speedY;
-                this.alpha -= 0.02;
-            }
-
-            draw() {
-                ctx.save();
-                ctx.globalAlpha = this.alpha;
-                ctx.fillStyle = this.color;
-                ctx.fillRect(this.x, this.y, this.size, this.size);
-                ctx.restore();
-            }
+        if (obs.y > canvas.height) {
+            obstacles.splice(i, 1);
+            score++;
         }
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+        let p = particles[i];
+        p.x += p.speedX;
+        p.y += p.speedY;
+        p.alpha -= 0.02;
+        if (p.alpha <= 0) particles.splice(i, 1);
+    }
+}
 
-        function spawnParticles(x, y, color) {
-            for (let i = 0; i < 20; i++) {
-                particles.push(new Particle(x, y, color));
-            }
-        }
+function draw() {
+    ctx.fillStyle = '#050505';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = player.color;
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = player.color;
+    ctx.fillRect(player.x, player.y, player.width, player.height);
+    ctx.shadowBlur = 0;
+    for (let obs of obstacles) {
+        ctx.fillStyle = '#ff0055';
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#ff0055';
+        ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+        ctx.shadowBlur = 0;
+    }
+    for (let p of particles) {
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '20px sans-serif';
+    ctx.fillText(`Score: ${score}`, 10, 30);
+    if (gameOver) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '40px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('GAME OVER', canvas.width / 2, canvas.height / 2 - 20);
+        ctx.font = '20px sans-serif';
+        ctx.fillText('Tap to Restart', canvas.width / 2, canvas.height / 2 + 20);
+        ctx.textAlign = 'left';
+    }
+}
 
-        function update() {
-            if (gameOver) return;
+function resetGame() {
+    player.x = canvas.width / 2 - 20;
+    obstacles = [];
+    particles = [];
+    score = 0;
+    gameOver = false;
+}
 
-            // Player Movement via Keyboard
-            if (keys['ArrowLeft'] || keys['KeyA']) {
-                player.x -= player.speed;
-            }
-            if (keys['ArrowRight'] || keys['KeyD']) {
-                player.x += player.speed;
-            }
+window.addEventListener('click', () => {
+    if (gameOver) resetGame();
+});
 
-            // Boundary checks
-            if (player.x < 0) player.x = 0;
-            if (player.x + player.width > canvas.width) player.x = canvas.width - player.width;
-
-            // Spawning Obstacles
-            frameCount++;
-            if (frameCount % Math.max(10, Math.floor(SPAWN_RATE - score / 100)) === 0) {
-                obstacles.push(new Obstacle());
-            }
-
-            // Update Obstacles
-            for (let i = obstacles.length - 1; i >= 0; i--) {
-                obstacles[i].update();
-
-                // Collision Detection
-                if (
-                    player.x < obstacles[i].x + obstacles[i].width &&
-                    player.x + player.width > obstacles[i].x &&
-                    player.y < obstacles[i].y + obstacles[i].height &&
-                    player.y + player.height > obstacles[i].y
-                ) {
-                    gameOver = true;
-                    spawnParticles(player.x + player.width / 2, player.y + player.height / 2, player.color);
-                    if (score > highscore) {
-                        highscore = score;
-                        localStorage.setItem('neonDodgeHighscore', highscore);
-                    }
-                }
-
-                // Remove off-screen obstacles and increase score
-                if (obstacles[i].y > canvas.height) {
-                    obstacles.splice(i, 1);
-                    score += 10;
-                }
-            }
-
-            // Update Particles
-            for (let i = particles.length - 1; i >= 0; i--) {
-                particles[i].update();
-                if (particles[i].alpha <= 0) {
-                    particles.splice(i, 1);
-                }
-            }
-        }
-
-        function draw() {
-            ctx.fillStyle = '#050505';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            // Draw Player
-            ctx.fillStyle = player.color;
-            ctx.shadowBlur = 15;
-            ctx.shadowColor = player.color;
-            ctx.fillRect(player.x, player.y, player.width, player.height);
-            ctx.shadowBlur = 0;
-
-            // Draw Obstacles
-            obstacles.forEach(obstacle => obstacle.draw());
-
-            // Draw Particles
-            particles.forEach(particle => particle.draw());
-
-            // Draw Score
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '20px sans-serif';
-            ctx.fillText(\`Score: \${score}\`, 20, 30);
-            ctx.fillText(\`Best: \${highscore}\`, canvas.width - 150, 30);
-
-            if (gameOver) {
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-                ctx.fillStyle = '#ff0055';
-                ctx.font = '40px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText('GAME OVER', canvas.width / 2, canvas.height / 2 - 40);
-
-                ctx.fillStyle = '#ffffff';
-                ctx.font = '20px sans-serif';
-                ctx.fillText(\`Final Score: \${score}\`, canvas.width / 2, canvas.height / 2 + 10);
-                ctx.fillText('Tap or press R to Restart', canvas.width / 2, canvas.height / 2 + 50);
-
-                ctx.textAlign = 'left';
-            }
-        }
-
-        function resetGame() {
-            player.x = canvas.width / 2 - PLAYER_SIZE / 2;
-            obstacles = [];
-            particles = [];
-            score = 0;
-            gameOver = false;
-        }
-
-        window.addEventListener('click', () => {
-            if (gameOver) resetGame();
-        });
-
-        function gameLoop() {
-            update();
-            draw();
-            requestAnimationFrame(gameLoop);
-        }
-
-        gameLoop();
-    </script>
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+gameLoop();
+</script>
 </body>
 </html>
-```"
- 
